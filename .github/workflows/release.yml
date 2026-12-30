@@ -1,0 +1,63 @@
+name: Release
+
+# A tag builds both packages and leaves a draft. It is published by hand after
+# SHA256SUMS.txt has been signed, see docs/CONTRIBUTING.md. Started by hand it
+# only builds the packages.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        # The oldest system the Linux package runs on.
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release -p kurouter-server -p kurouter-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs-${{ matrix.os }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            target/release/kurouter${{ runner.os == 'Windows' && '.exe' || '' }}
+            target/release/kurouter-desktop${{ runner.os == 'Windows' && '.exe' || '' }}
+            target/release/kurouter-adapter${{ runner.os == 'Windows' && '.exe' || '' }}
+
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+          merge-multiple: true
+      - run: python3 .github/release/pack.py "v$(sed -nE '0,/^version/s/^version = "(.*)"/\1/p' Cargo.toml | sed 's/\.0$//')" built dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          retention-days: 7
+          path: dist
+      - if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test -f "dist/Kurouter-$TAG-linux-x64.tar.gz"
+          gh release create "$TAG" dist/* --draft --verify-tag --title "Kurouter $TAG" --notes-file .github/release/notes.md

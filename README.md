@@ -13,6 +13,8 @@ Kurouter 是一个用 Rust 写的本地 AI 网关。把不同供应商的模型�
 
 ## 第一次使用
 
+想直接用，从[发布页](https://github.com/yuzelingsha/Kurouter/releases/latest)下载安装包，解压后照里面的 `README.txt` 启动。下面是从源码编译的做法。
+
 在仓库根目录运行。服务端需要 Rust 1.88+ 和本机 C 工具链，建议使用稳定版 Rust。仅使用网页管理端无需桌面环境或 Node.js。
 
 ```sh
@@ -68,7 +70,7 @@ unset KUROUTER_KEY
 | 入口 | 适用场景 |
 | --- | --- |
 | `kurouter run` | 同时启动网关与网页管理端，保存路由后热更新。 |
-| `kurouter-desktop` | 原生窗口连接已有管理服务，找不到时自行启动，关窗只停止自己启动的服务。桌面端要求 Rust 1.89+。 |
+| `kurouter-desktop` | 原生窗口连接已有管理服务，找不到时自行启动。Windows 上关窗后网关留在后台，从任务栏图标退出，Linux 上跟窗口一起结束。桌面端要求 Rust 1.89+。 |
 | `kurouter web` | 先配置管理端，再手动启动网关。 |
 | `kurouter serve --config FILE` | 直接用 JSON 配置提供推理，适合只需要 API 的场景。 |
 | `kurouter mcp --read-only` | 让本机 AI 客户端通过 stdio 查询正在运行的管理服务。 |
@@ -77,7 +79,7 @@ unset KUROUTER_KEY
 
 | 想做什么 | 看这里 |
 | --- | --- |
-| 安装、Docker、桌面端、开机自启、排查启动问题 | [安装与运行](docs/install.md) |
+| 安装、Docker、桌面端、开机自启、更新、排查启动问题 | [安装与运行](docs/install.md) |
 | 添加渠道和模型、看用量、查失败、备份 | [使用管理页](docs/usage.md) |
 | 接口地址、协议转换、后台任务、各项限制 | [接口与兼容](docs/api.md) |
 | MCP、Tailscale、Cloudflare | [远程访问与 MCP](docs/remote.md) |
