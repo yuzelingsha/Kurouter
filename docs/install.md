@@ -30,6 +30,37 @@ cargo build --locked --release -p kurouter-server
 
 多开实例时分别指定数据目录、推理端口和管理端口。已有 CPA 授权的实例请先看[续期归属和切换步骤](cpa.md)。
 
+## 用 Docker 运行
+
+在仓库根目录构建并启动。镜像里只有服务端和网页管理端，没有桌面窗口。第一次构建要编译全部依赖，需要几分钟。
+
+```sh
+docker compose up -d --build
+docker compose exec kurouter kurouter admin-key
+```
+
+用得到的密钥打开[登录页](http://127.0.0.1:8318/manage/login)。更新代码后重新执行第一行，配置和账号会保留。
+
+| 事项 | 做法 |
+| --- | --- |
+| 数据 | 保存在名为 `data` 的卷里。`docker compose down` 会保留，**加 `-v` 会连账号和密钥一起删掉** |
+| 端口 | 默认只有本机能访问。映射两边的端口要一致，否则管理页返回 403。换管理端口时在 `compose.yaml` 加 `command: ["run", "--web-port", "9318"]`，并把映射改成 `127.0.0.1:9318:9318` |
+| 登录官方账号 | 先在 `compose.yaml` 打开 1455（ChatGPT）或 1456（Antigravity）的映射，再执行 `docker compose up -d` |
+| 上游就在这台电脑上 | Base URL 填 `http://host.docker.internal:端口`。容器里的 `127.0.0.1` 是容器自己，上游也要允许容器访问 |
+| 渠道插件 | 把渠道目录挂载进容器，例如 `./my-channels:/channels`，再加 `command: ["run", "--channel-dir", "/channels"]`。这样**只发布目录里的渠道**，还要用自定义供应商和官方账号的话，照[清单示例](plugin-protocol.md#清单示例)各放一张清单。镜像里有 Python 3 |
+| 换成自己的数据目录 | 目录要属于运行容器的用户，权限为 `700`。默认用户的编号是 1000，不同时加上 `user: "编号:组"` |
+
+不用 Compose 时：
+
+```sh
+docker build -t kurouter .
+docker run -d --name kurouter --restart unless-stopped \
+  -p 127.0.0.1:8317:8317 -p 127.0.0.1:8318:8318 -v kurouter:/data kurouter
+docker exec kurouter kurouter admin-key
+```
+
+镜像设置了 `KUROUTER_LISTEN=0.0.0.0`，让容器外能连进来。这个变量只接受 `127.0.0.1`（默认）和 `0.0.0.0`。直接在电脑上运行时不需要设置，设成 `0.0.0.0` 会让局域网都能连到推理接口和管理页。切换编程工具、桌面窗口和 WSL 接入请用直接安装的版本。
+
 ## 本地回显示例
 
 没有模型账号也能走完一次请求。随附的 [Python 插件](../plugins/sdk/examples/echo.py)直接返回最后一条消息的文本，不调用上游。以下操作使用独立的 `demo/echo` 目录和两个空闲端口，需装好 Python 3 和 curl。

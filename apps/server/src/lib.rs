@@ -79,6 +79,7 @@ CPA import: --config FILE.yaml [--auth-dir DIR] [--catalog FILE.json]
 run/web: --sync-cpa-keys FILE.yaml mirrors only downstream keys.
   KUROUTER_TAILSCALE_IP=IPv4 adds a direct inference listener on the host's
   Tailscale address using the same port as the loopback gateway. The manager stays local.
+  KUROUTER_LISTEN=0.0.0.0 listens on all interfaces, for containers. Default 127.0.0.1.
   --no-refresh suppresses host-initiated OAuth rotation when running alongside CPA.
   Linux: --follow-cpa /run/observer.sock follows the private read-only projection.
   Linux: chatgpt-handoff inspect|take|return DATA_DIR PRIVATE_DIR (one detached account).

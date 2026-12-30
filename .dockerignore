@@ -1,0 +1,12 @@
+# Only what the build needs. Private plugins and local data never reach the image.
+*
+!.cargo/config.toml
+!Cargo.toml
+!Cargo.lock
+!LICENSE
+!apps
+!assets
+!crates
+!plugins/sdk
+**/target
+**/__pycache__

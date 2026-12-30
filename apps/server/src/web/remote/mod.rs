@@ -254,7 +254,7 @@ impl Remote {
         let port = tokio::task::spawn_blocking(move || db.load().map(|s| s.config.settings.port))
             .await??;
         ensure!(config.port != port, "远程 MCP 和模型 API 不能使用同一端口");
-        let socket = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))
+        let socket = TcpListener::bind((kurouter_core::config::listen_address()?, config.port))
             .await
             .context("MCP 端口占用，请换一个端口")?;
         let book = self.lock().await;

@@ -379,12 +379,15 @@ impl Gateway {
     ) -> Result<(RunningGateway, Live)> {
         let plugins = service.as_ref().map(|s| s.plugins());
         let config = Self::prepare(config, service.as_deref(), None, plugins.as_deref())?;
-        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, config.settings.port));
+        let ip = crate::config::listen_address()?;
+        let address = SocketAddr::from((ip, config.settings.port));
         let listener = TcpListener::bind(address)
             .await
             .context("Cannot bind gateway port; another instance may be running")?;
         let mut incoming = transport::Incoming::new(listener);
-        if let Some(addr) = service.as_ref().and_then(|s| s.tailscale_address(address.port())) {
+        // Listening everywhere already includes the Tailscale address.
+        let direct = service.as_ref().filter(|_| ip.is_loopback());
+        if let Some(addr) = direct.and_then(|s| s.tailscale_address(address.port())) {
             incoming
                 .bind_tailscale(addr)
                 .context("Cannot bind Tailscale inference socket")?;

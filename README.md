@@ -28,6 +28,15 @@ cargo build --locked --release -p kurouter-server
 
 打开[本机管理页](http://127.0.0.1:8318/manage/login)，用刚才的**管理密钥**登录。若使用了 `--data-dir`，两个命令需指向同一目录。
 
+也可以用 Docker，不用装 Rust：
+
+```sh
+docker compose up -d --build
+docker compose exec kurouter kurouter admin-key
+```
+
+端口、数据和官方账号登录见[用 Docker 运行](docs/install.md#用-docker-运行)。
+
 ### 接入一个 OpenAI 兼容模型
 
 1. 在「渠道管理 → 自定义」添加供应商。填入供应商提供的 Base URL 和上游密钥，勾选 OpenAI。若上游端点是 `https://api.example.com/v1/chat/completions`，Base URL 就填 `https://api.example.com/v1`。
@@ -68,7 +77,7 @@ unset KUROUTER_KEY
 
 | 想做什么 | 看这里 |
 | --- | --- |
-| 安装、桌面端、开机自启、排查启动问题 | [安装与运行](docs/install.md) |
+| 安装、Docker、桌面端、开机自启、排查启动问题 | [安装与运行](docs/install.md) |
 | 添加渠道和模型、看用量、查失败、备份 | [使用管理页](docs/usage.md) |
 | 接口地址、协议转换、后台任务、各项限制 | [接口与兼容](docs/api.md) |
 | MCP、Tailscale、Cloudflare | [远程访问与 MCP](docs/remote.md) |

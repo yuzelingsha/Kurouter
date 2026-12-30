@@ -451,8 +451,9 @@ pub(super) struct Launch {
 pub(super) async fn serve(launch: Launch) -> Result<()> {
     let Launch { store, port, other_port, request_logging, auto, plugins: paths, channel_dir, sync_keys, no_refresh, follow, ready, quit } = launch;
     anyhow::ensure!(port != 0, "Web 管理端口必须在 1 到 65535 之间");
-    let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await {
-        Err(_) if other_port => TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await,
+    let ip = kurouter_core::config::listen_address()?;
+    let listener = match TcpListener::bind((ip, port)).await {
+        Err(_) if other_port => TcpListener::bind((ip, 0)).await,
         bound => bound,
     }
     .context("Web 管理端口已被占用，请使用 --web-port 更换")?;

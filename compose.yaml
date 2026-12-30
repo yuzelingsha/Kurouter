@@ -1,0 +1,21 @@
+services:
+  kurouter:
+    build: .
+    image: kurouter
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      # 冒号两边的端口要一致。去掉 127.0.0.1 会让整个局域网都能访问
+      - "127.0.0.1:8317:8317" # 推理接口
+      - "127.0.0.1:8318:8318" # 管理页
+      # 登录官方账号时才需要，登录完可以再注释掉
+      # - "127.0.0.1:1455:1455" # ChatGPT
+      # - "127.0.0.1:1456:1456" # Antigravity
+    extra_hosts:
+      # 上游就在这台电脑上时，Base URL 用 http://host.docker.internal:端口
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

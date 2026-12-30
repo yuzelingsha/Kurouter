@@ -49,12 +49,14 @@ impl PendingLogin {
         kind: super::AccountKind,
         cancel: CancellationToken,
     ) -> Result<(Self, String)> {
-        let port = if kind == super::AccountKind::Chatgpt {
-            1455
-        } else {
-            0
+        let ip = crate::config::listen_address()?;
+        let port = match kind {
+            super::AccountKind::Chatgpt => 1455,
+            super::AccountKind::Antigravity if ip.is_loopback() => 0,
+            // A container has to publish the port before the login starts.
+            super::AccountKind::Antigravity => 1456,
         };
-        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
+        let listener = TcpListener::bind((ip, port))
             .await
             .with_context(|| {
                 if kind == super::AccountKind::Chatgpt {

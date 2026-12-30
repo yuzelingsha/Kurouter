@@ -6,6 +6,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
+    net::Ipv4Addr,
     path::{Path, PathBuf},
 };
 
@@ -440,6 +441,20 @@ pub fn env(name: &str) -> Option<std::ffi::OsString> {
         .or_else(|| std::env::var_os(format!("APIROUTER_{name}")))
 }
 
+/// Where the servers listen. `KUROUTER_LISTEN=0.0.0.0` opens them to a container
+/// network. Everything on this machine still reaches them on the loopback address,
+/// so a single other interface is not accepted.
+pub fn listen_address() -> Result<Ipv4Addr> {
+    parse_listen(env("LISTEN").as_deref())
+}
+fn parse_listen(value: Option<&std::ffi::OsStr>) -> Result<Ipv4Addr> {
+    match value.map(|v| v.to_str()) {
+        None | Some(Some("" | "127.0.0.1")) => Ok(Ipv4Addr::LOCALHOST),
+        Some(Some("0.0.0.0")) => Ok(Ipv4Addr::UNSPECIFIED),
+        _ => bail!("KUROUTER_LISTEN 只能是 127.0.0.1 或 0.0.0.0"),
+    }
+}
+
 /// The database of a data directory, whether it exists yet or not.
 pub fn database(directory: &Path) -> PathBuf {
     let path = directory.join("kurouter.db");
@@ -469,4 +484,21 @@ pub fn data_dir() -> PathBuf {
         }
     }
     PathBuf::from(".kurouter")
+}
+
+#[cfg(test)]
+mod checks {
+    use super::*;
+
+    #[test]
+    fn listens_locally_unless_opened() {
+        let listen = |v: &str| parse_listen(Some(v.as_ref())).ok();
+        assert_eq!(parse_listen(None).unwrap(), Ipv4Addr::LOCALHOST);
+        assert_eq!(listen(""), Some(Ipv4Addr::LOCALHOST));
+        assert_eq!(listen("127.0.0.1"), Some(Ipv4Addr::LOCALHOST));
+        assert_eq!(listen("0.0.0.0"), Some(Ipv4Addr::UNSPECIFIED));
+        for wrong in ["192.168.1.2", "::", "true", "0.0.0.0:8317"] {
+            assert_eq!(listen(wrong), None, "{wrong}");
+        }
+    }
 }
