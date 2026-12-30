@@ -38,7 +38,7 @@ pub(super) async fn page(State(web): State<Arc<Web>>) -> WebResult {
 fn panel(state: &Update, manual: Option<String>) -> Markup {
     let ask = |label: &str| html! {form.inline method="post" action="/manage/release/check" {button{(views::icon("refresh")) (label)}}};
     let mb = |n: u64| format!("{:.1}", n as f64 / 1048576.0);
-    html! { div.preferences { section.panel {
+    html! { div.preferences { section.panel.release {
         div.rowhead { h2{"更新"} span.count{(update::current())} }
         @match state {
             Update::Idle => {p.muted{"点一下看看有没有新版。平时不会自动检查。"} (ask("检查更新"))}
