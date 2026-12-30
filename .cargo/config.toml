@@ -1,0 +1,4 @@
+# Keep file and line information for backtraces without full debug symbols.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false

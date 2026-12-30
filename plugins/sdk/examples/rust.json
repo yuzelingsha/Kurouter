@@ -1,0 +1,8 @@
+{
+  "id": "rust-echo",
+  "label": "Rust Echo",
+  "version": "1",
+  "kind": "process",
+  "path": "../../../target/debug/examples/rust-echo",
+  "idle_seconds": 5
+}

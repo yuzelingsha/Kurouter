@@ -1,0 +1,8 @@
+{
+  "id": "proxy-echo",
+  "label": "Proxy Echo",
+  "version": "1",
+  "kind": "process",
+  "path": "proxy.py",
+  "idle_seconds": 5
+}

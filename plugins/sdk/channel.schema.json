@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kurouter 渠道清单",
+  "description": "单份 UTF-8 清单，最多 128 KiB。字符串长度的字节上限、文件属性、跨字段相等和目录约束由宿主复核。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "label", "kind"],
+  "properties": {
+    "id": {"$ref": "#/$defs/id"},
+    "label": {"type": "string", "minLength": 1, "maxLength": 128},
+    "version": {"type": "string", "maxLength": 64, "default": ""},
+    "kind": {"enum": ["native", "process", "chatgpt", "antigravity", "api", "supplier"]},
+    "path": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "常规文件。check 和 install 将相对路径按源清单所在目录解析。已发布清单必须使用绝对路径。"
+    },
+    "icon": {"type": ["string", "null"], "minLength": 1, "description": "SVG 图标文件，最大 32 KiB，相对路径从清单所在目录算起。"},
+    "idle_seconds": {"type": "integer", "minimum": 5, "maximum": 3600, "default": 60},
+    "config": {"type": ["object", "null"], "default": null},
+    "provider": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/provider"}]},
+    "provider_id": {"type": ["string", "null"], "minLength": 1, "maxLength": 256},
+    "exclude": {"type": "array", "items": {"type": "string"}, "default": []},
+    "models": {"type": "object", "additionalProperties": {"type": "string"}, "default": {}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"kind": {"enum": ["native", "process"]}}},
+      "then": {"required": ["path"], "properties": {"path": {"type": "string"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "supplier"}}},
+      "then": {
+        "required": ["provider", "models"],
+        "properties": {"provider": {"$ref": "#/$defs/provider"}, "models": {"minProperties": 1}}
+      },
+      "else": {"properties": {"provider": {"type": "null"}, "models": {"maxProperties": 0}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "api"}}},
+      "else": {"properties": {"provider_id": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "api"}, "provider_id": {"type": "null"}}},
+      "else": {"properties": {"exclude": {"maxItems": 0}}}
+    }
+  ],
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 96, "pattern": "^[A-Za-z0-9._-]+$"},
+    "protocol": {"enum": ["openai", "claude", "responses", "gemini"]},
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "base_url", "api_key"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id", "description": "宿主要求与外层 id 相同。"},
+        "name": {"type": "string"},
+        "protocol": {"$ref": "#/$defs/protocol", "default": "openai"},
+        "protocols": {
+          "type": ["array", "null"],
+          "items": {"$ref": "#/$defs/protocol"},
+          "description": "省略或 null 时使用 protocol。网关另验供应商协议组合。"
+        },
+        "base_url": {"type": "string"},
+        "api_key": {"type": "string", "pattern": "^env:"},
+        "enabled": {"type": "boolean", "default": true},
+        "bearer_auth": {"type": "boolean", "default": false},
+        "oauth_account": {"type": "null"}
+      }
+    }
+  }
+}

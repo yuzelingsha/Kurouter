@@ -1,0 +1,47 @@
+# Rust, Python and local build tools
+target/
+/.native-build/
+__pycache__/
+*.py[cod]
+.venv/
+/work/
+
+# Application state, temporary plugin data and the SDK walkthrough
+.kurouter/
+/data/
+/demo/
+/.plugin-check-*/
+manager.port
+manager.lock
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.log
+
+# Credentials and local configuration. Keep the public examples in their directories.
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+/*.local.json
+/config.json
+/config.yaml
+/auth.json
+/account.json
+/me.json
+/credentials.json
+/transfer.json
+/.cargo/credentials
+/.cargo/credentials.toml
+
+# Machine-specific adapters and private development records
+/plugins/*
+!/plugins/sdk/
+/docs/local/
+/AGENTS.md

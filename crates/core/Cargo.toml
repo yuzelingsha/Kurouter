@@ -1,0 +1,40 @@
+[package]
+name = "kurouter-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml = "0.9.34"
+jsonc-parser = { version = "0.29", features = ["cst"] }
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+fs2 = "0.4"
+tracing.workspace = true
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
+reqwest = { version = "0.12.28", default-features = false, features = ["json", "stream", "multipart", "rustls-tls", "system-proxy"] }
+rusqlite = { version = "0.32.1", features = ["bundled"] }
+ring = "0.17"
+libloading = "0.8.9"
+multer = "3.1"
+flate2="1"
+zstd="0.13"
+tiktoken-rs = "0.12"
+bytes = "1.10"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+async-stream = "0.3"
+httpdate = "1.0"
+time = { version = "0.3", features = ["parsing"] }
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Memory", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+socket2 = { version = "0.6", features = ["all"] }

@@ -1,0 +1,47 @@
+<svg class="routing" viewBox="0 0 400 264" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2=".84" y2="1">
+      <stop stop-color="#599aff"/><stop offset=".6" stop-color="#2665eb"/><stop offset="1" stop-color="#154add"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#d8e8ff"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-60%" width="200%" height="240%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#154699" flood-opacity=".12"/>
+    </filter>
+    <g id="socket" filter="url(#soft)">
+      <rect x="-25" y="-24" width="50" height="50" rx="14" fill="#dae8ff" stroke="#b8d0fa"/>
+      <rect x="-25" y="-26" width="50" height="50" rx="14" fill="white" stroke="#c8dcfa"/>
+    </g>
+    <path id="link" d="M62 132H154M62 45h24c42 0 13 69 56 69h12M62 219h24c42 0 13-69 56-69h12"/>
+    <g id="packet" fill="#367afa" stroke="#e5efff" stroke-width="2.5">
+      <circle cx="0" cy="0" r="4.8"/>
+    </g>
+  </defs>
+  <g stroke="#bad6ff" stroke-width="1">
+    <circle cx="200" cy="132" r="87" stroke-dasharray="3 5"/>
+    <circle cx="200" cy="132" r="71" opacity=".66"/>
+  </g>
+  <g stroke="#75a8fa" stroke-width="1.8">
+    <use href="#link"/><use href="#link" transform="translate(400,0) scale(-1,1)"/>
+  </g>
+  <use href="#packet" x="84" y="45"/><use href="#packet" x="128" y="132"/>
+  <use href="#packet" x="115" y="191"/><use href="#packet" x="273" y="111"/>
+  <use href="#packet" x="305" y="132"/><use href="#packet" x="314" y="219"/>
+  <g filter="url(#soft)">
+    <rect x="146" y="85" width="108" height="108" rx="30" fill="#bcd5fc" stroke="#9fc1fc"/>
+    <rect x="146" y="79" width="108" height="108" rx="30" fill="url(#rim)" stroke="#b2cffc"/>
+    <rect x="155" y="84" width="90" height="90" rx="23" fill="url(#face)" stroke="#eff7ff" stroke-width="2"/>
+    <path d="M175 129h17c12 0 8-17 22-17h10m-8-8 9 8-9 8m-26 9c15 0 9 17 24 17h10m-8-8 9 8-9 8" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <use href="#socket" x="38" y="45"/><use href="#socket" x="38" y="132"/><use href="#socket" x="38" y="219"/>
+  <use href="#socket" x="362" y="45"/><use href="#socket" x="362" y="132"/><use href="#socket" x="362" y="219"/>
+  <g stroke="#3471dd" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+    <path d="M28 39l6 5-6 5m10 0h10"/>
+    <path d="M31 122h14a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4H35l-6 4v-4a4 4 0 0 1-2-4v-9a4 4 0 0 1 4-4zm2 6h10m-10 5h6"/>
+    <path d="M32 213l-6 5 6 5m12-10 6 5-6 5m-4-15-4 20"/>
+    <path d="M362 31c1 8 4 12 12 13-8 1-11 5-12 13-1-8-4-12-12-13 8-1 11-5 12-13z" fill="#d6e8ff"/>
+    <path d="M351 125l11-6 11 6v12l-11 6-11-6zm0 0 11 6 11-6m-11 6v12"/>
+    <path d="M351 216l11-6 11 6-11 6zM351 222l11 6 11-6"/>
+  </g>
+</svg>
