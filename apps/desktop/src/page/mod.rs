@@ -812,6 +812,9 @@ impl Page {
         self.dom.nodes[id].attr("value").unwrap_or("")
     }
     /// The file input which takes a dropped package.
+    pub fn changing(&self) -> bool {
+        self.dom.find(0, |n| n.has("data-again")).is_some()
+    }
     pub fn file_input(&self) -> Option<Id> {
         self.dom.find(0, |n| n.attr("type") == Some("file"))
     }

@@ -5,6 +5,7 @@ mod host;
 mod mcp;
 mod plugin_cli;
 mod tunnels;
+pub mod update;
 mod web;
 use anyhow::{Context, Result, bail};
 use kurouter_core::{
@@ -449,6 +450,7 @@ async fn run() -> Result<()> {
             println!("{key}");
             return Ok(());
         }
+        let data = directory.clone();
         let store = Arc::new(tokio::task::spawn_blocking(move || Store::open(&directory)).await??);
         let quit = CancellationToken::new();
         let signal = quit.clone();
@@ -456,7 +458,7 @@ async fn run() -> Result<()> {
             let _ = shutdown_signal().await;
             signal.cancel();
         });
-        return web::serve(web::Launch {
+        web::serve(web::Launch {
             store,
             port,
             other_port: false,
@@ -470,7 +472,11 @@ async fn run() -> Result<()> {
             ready: None,
             quit,
         })
-        .await;
+        .await?;
+        return match update::ready() {
+            Some(ready) => tokio::task::spawn_blocking(move || ready.replace(&data)).await?,
+            None => Ok(()),
+        };
     }
     anyhow::ensure!(web_port.is_none(), "--web-port requires run, web or mcp");
     let imported = if let Some(path) = config_path {

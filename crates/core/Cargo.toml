@@ -24,13 +24,19 @@ libloading = "0.8.9"
 multer = "3.1"
 flate2="1"
 zstd="0.13"
-tiktoken-rs = "0.12"
+fancy-regex = "0.19"
 bytes = "1.10"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 async-stream = "0.3"
 httpdate = "1.0"
 time = { version = "0.3", features = ["parsing"] }
 base64 = "0.22"
+
+[build-dependencies]
+tiktoken-rs = "0.12"
+
+[dev-dependencies]
+tiktoken-rs = "0.12"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Memory", "Win32_System_ProcessStatus", "Win32_System_Threading"] }

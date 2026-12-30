@@ -60,6 +60,30 @@
         sync();
     }
 
+    // The content changes by itself. An image tells whether the service is
+    // there, reloading while it restarts would leave the page.
+    if (document.querySelector("[data-again]")) {
+        const look = () => {
+            const probe = new Image();
+            probe.onload = () => location.reload();
+            probe.onerror = () => setTimeout(look, 1500);
+            probe.src = "/manage/ready.svg?" + Date.now();
+        };
+        setTimeout(look, 1500);
+    }
+
+    // The content changes by itself. An image tells whether the service is
+    // there, reloading while it restarts would leave the page.
+    if (document.querySelector("[data-again]")) {
+        const look = () => {
+            const probe = new Image();
+            probe.onload = () => location.reload();
+            probe.onerror = () => setTimeout(look, 1500);
+            probe.src = "/manage/ready.svg?" + Date.now();
+        };
+        setTimeout(look, 1500);
+    }
+
     // Close an open date panel on Escape or an outside click.
     const pops = document.querySelectorAll("details.date-pop");
     document.addEventListener("click", e => {

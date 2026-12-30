@@ -290,6 +290,9 @@ pub struct Window {
     overlay: Option<Overlay>,
     fresh: bool,
     notice: Option<(String, f64)>,
+    /// When a page which waits for something is asked again. The service may
+    /// be away for a moment then, which is no news.
+    again: Option<f64>,
     serial: u64,
 }
 
@@ -311,6 +314,7 @@ impl Window {
             overlay: None,
             fresh: false,
             notice: None,
+            again: None,
             serial: 0,
         };
         if window.trouble.is_none() {
@@ -376,6 +380,7 @@ impl Window {
                 }
                 self.page = Some(page);
                 self.overlay = None;
+                self.again = None;
             }
             Reply::Saved(path) => self.notice = Some((format!("已保存到 {}", path.display()), now + 8.0)),
             Reply::Key { field, show, value } => {
@@ -385,6 +390,7 @@ impl Window {
                     ctx.copy_text(text);
                 }
             }
+            Reply::Failed(_) if self.again.take().is_some() => {}
             Reply::Failed(why) => self.notice = Some((why, now + 8.0)),
         }
     }
@@ -573,6 +579,23 @@ impl Window {
         }
     }
 
+    /// `data-again` marks a page whose content changes by itself.
+    fn wait(&mut self, ctx: &egui::Context) {
+        let Some(page) = self.page.as_ref().filter(|p| p.changing() && self.pending.is_none()) else { return };
+        let now = ctx.input(|i| i.time);
+        match self.again {
+            Some(at) if at <= now => {
+                let (url, y) = (page.url.clone(), page.scroll);
+                self.go(ctx, url, Body::None, Some(y), true);
+            }
+            Some(at) => ctx.request_repaint_after(Duration::from_secs_f64(at - now)),
+            None => {
+                self.again = Some(now + 1.5);
+                ctx.request_repaint_after(Duration::from_millis(1500));
+            }
+        }
+    }
+
     fn message(&mut self, ctx: &egui::Context) {
         let Some((text, until)) = &self.notice else { return };
         let left = until - ctx.input(|i| i.time);
@@ -593,6 +616,7 @@ impl egui_software_backend::App for Window {
     fn update(&mut self, ctx: &egui::Context, _: &mut egui_software_backend::SoftwareBackend) {
         self.poll(ctx);
         self.keys(ctx);
+        self.wait(ctx);
         let dropped = ctx.input(|i| i.raw.dropped_files.iter().find_map(|f| f.path.clone()));
         if let Some(path) = dropped.filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")))
             && let Some(page) = &mut self.page
@@ -640,10 +664,11 @@ pub fn run(session: Result<Session, String>) -> Result<()> {
     let mut settings = egui_software_backend::SoftwareBackendAppConfiguration::new().viewport_builder(window);
     // Draw into the window buffer directly instead of keeping rendered pages.
     settings.caching = false;
+    let port = session.as_ref().map_or(0, |s| s.port);
     let mut session = Some(session);
     egui_software_backend::run_app_with_software_backend(settings, move |ctx| {
         crate::setup_ui(&ctx);
-        crate::frame::settle(&ctx);
+        crate::frame::settle(&ctx, port);
         Window::new(&ctx, session.take().expect("one window"))
     })
     .map_err(|_| anyhow::anyhow!("无法打开窗口"))

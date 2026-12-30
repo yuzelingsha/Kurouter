@@ -5,6 +5,7 @@ mod compat;
 mod control;
 mod plugin_login;
 mod plugin_package;
+mod release;
 mod remote;
 mod tunnel;
 mod usage;
@@ -63,6 +64,9 @@ struct Web {
     remote: remote::Remote,
     oauth: AsyncMutex<OAuthStatus>,
     shutdown: CancellationToken,
+    /// Ends the whole service, from outside or for a new version.
+    quit: CancellationToken,
+    updates: Arc<crate::update::Updates>,
     /// When the monitor last got through everything.
     rounds: Mutex<std::time::Instant>,
     slots: Semaphore,
@@ -500,6 +504,7 @@ pub(super) async fn serve(launch: Launch) -> Result<()> {
     })
     .await??;
     let remote = remote::Remote::load(store.clone()).await;
+    let updates = crate::update::Updates::new(store.directory());
     let web = Arc::new(Web {
         remote,
         browser: browser::Manager::load(store.clone()).await?,
@@ -522,6 +527,8 @@ pub(super) async fn serve(launch: Launch) -> Result<()> {
         oauth: AsyncMutex::default(),
         slots: Semaphore::new(16),
         shutdown: CancellationToken::new(),
+        quit: quit.clone(),
+        updates: Arc::new(updates),
         rounds: Mutex::new(std::time::Instant::now()),
     });
     let _ = watched.set(web.clone());
@@ -564,6 +571,9 @@ pub(super) async fn serve(launch: Launch) -> Result<()> {
         .route("/manage/supplier/{action}", post(actions::supplier))
         .route("/manage/history/limit", post(actions::history_limit))
         .route("/internal/tool", post(control::rpc))
+        .route("/manage/ready.svg", get(release::sign))
+        .route("/manage/release", get(release::page))
+        .route("/manage/release/{action}", post(release::act))
         .route("/manage/{page}", get(page))
         .route("/manage/gateway/{action}", post(actions::gateway))
         .route("/manage/update/{action}", post(actions::edit))

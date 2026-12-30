@@ -1,16 +1,25 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod background;
 mod frame;
 mod page;
 mod theme;
 
 use anyhow::{Context, Result};
 use kurouter_core::{Store, config::data_dir};
+#[cfg(not(windows))]
 use kurouter_server::Host;
 use page::window::{self, Session};
 use std::{path::PathBuf, sync::Arc};
 use theme::*;
 
+#[cfg(windows)]
+const HELP: &str = "Kurouter desktop [--managed PORT] [--data-dir PATH] [--background]
+Shows the management pages in a native window. Without a running local service it starts one
+in the background, which stays when the window is closed and ends from its icon in the
+notification area. --background starts only that service.";
+#[cfg(not(windows))]
 const HELP: &str = "Kurouter desktop [--managed PORT] [--data-dir PATH]
 Shows the management pages in a native window. A running local service is used as it is,
 closing the window leaves it running. Without one the window runs the gateway itself and
@@ -23,6 +32,8 @@ fn main() -> Result<()> {
     }
     let mut directory = data_dir();
     let mut managed = None;
+    #[cfg(windows)]
+    let mut background = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -32,6 +43,8 @@ fn main() -> Result<()> {
                 anyhow::ensure!(port > 0, "Invalid port");
                 managed = Some(port);
             }
+            #[cfg(windows)]
+            "--background" => background = true,
             "--help" | "-h" => {
                 println!("{HELP}");
                 return Ok(());
@@ -51,19 +64,34 @@ fn main() -> Result<()> {
         .with_writer(writer)
         .init();
 
+    #[cfg(windows)]
+    if background {
+        return background::run(directory);
+    }
     if managed.is_none() && Store::is_managed(&directory) {
         managed = Store::manager_port(&directory);
     }
-    if let Some(port) = managed {
-        return window::run(Ok(Session::new(directory, port)));
-    }
-    match Host::start(directory.clone()) {
-        Ok(host) => {
-            let result = window::run(Ok(Session::new(directory, host.port)));
-            host.stop().and(result)
+    #[cfg(windows)]
+    {
+        match managed.map_or_else(|| background::start(&directory), Ok) {
+            Ok(port) if background::show(port) => Ok(()),
+            Ok(port) => window::run(Ok(Session::new(directory, port))),
+            // There may be no console which could show the reason.
+            Err(error) => window::run(Err(format!("{error:#}"))),
         }
-        // There may be no console which could show the reason.
-        Err(error) => window::run(Err(format!("{error:#}"))),
+    }
+    #[cfg(not(windows))]
+    {
+        if let Some(port) = managed {
+            return window::run(Ok(Session::new(directory, port)));
+        }
+        match Host::start(directory.clone()) {
+            Ok(host) => {
+                let result = window::run(Ok(Session::new(directory, host.port)));
+                host.stop().and(result)
+            }
+            Err(error) => window::run(Err(format!("{error:#}"))),
+        }
     }
 }
 

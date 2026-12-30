@@ -275,7 +275,7 @@ pub(super) fn layout(
     } else {
         format!("/manage/{page}")
     };
-    let title = PAGES.iter().find(|p| p.0 == page).map_or("设置", |p| p.1);
+    let title = PAGES.iter().find(|p| p.0 == page).map_or(if page == "release" { "更新" } else { "设置" }, |p| p.1);
     let navigation = html! {
         nav aria-label="主导航" {
             @for (slug,label) in PAGES {
@@ -314,6 +314,7 @@ pub(super) fn layout(
                         form method="post" action=(if running.is_some() || retrying { "/manage/gateway/stop" } else { "/manage/gateway/start" }) {
                             button.primary[running.is_none() && !retrying] { @if running.is_some() { (icon("stop")) "停止网关" } @else if retrying { (icon("stop")) "停止重试" } @else { (icon("start")) "启动网关" } }
                         }
+                        form method="post" action="/manage/release/check" { button.quiet { (icon("refresh")) "检查更新" } }
                         form method="post" action="/manage/logout" { button.quiet aria-label="退出管理端" { (icon("exit")) "退出管理端" } }
                     }
                 }

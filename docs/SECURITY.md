@@ -31,6 +31,10 @@
 
 `crates/core/src/oauth/google.rs` 里的 `client_id` 和 `client_secret` 是 Antigravity 桌面客户端公开的应用参数，所有用户都一样。它们不是任何人的账号凭据，也不能用来访问别人的账号。
 
+## 更新
+
+点「检查更新」时才会访问 GitHub，只读取最新版本号，不带账号和使用信息。安装包的校验清单用 Ed25519 签名，公钥写在 `apps/server/src/update.rs` 里，签名不对或版本更旧的包都不会安装。
+
 ## 分发程序
 
 `crates/core/build.rs` 会把仓库根目录 `plugins/` 里的配套代码编进程序，除了 `plugins/sdk`，这个目录都不会提交。发布安装包时请从干净的仓库副本编译，不要直接打包自己的开发目录。`.dockerignore` 只放行构建需要的文件，构建镜像时不会带上这些插件。随程序附上 [MIT 许可](../LICENSE)、[图标和字体说明](../assets/BRANDS.md)与[字体许可](../assets/FONT-LICENSE.txt)。

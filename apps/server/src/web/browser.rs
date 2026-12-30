@@ -462,12 +462,13 @@ pub(super) async fn guard(State(web): State<Arc<Web>>, mut req: Request, next: N
         {
             ("/manage/access", "返回渠道管理")
         }
+        p if p.starts_with("/manage/release") => ("/manage/release", "返回更新页"),
         "/manage/usage.csv" => ("/manage/overview#models-usage", "返回总览"),
         _ => (OVERVIEW, "返回总览"),
     };
     let stylesheet = path == "/manage/style.css";
     let key_page = matches!(path, "/manage/api" | "/manage/settings");
-    let free = matches!(path, "/" | LOGIN | "/manage/style.css" | START | FINISH);
+    let free = matches!(path, "/" | LOGIN | "/manage/style.css" | "/manage/ready.svg" | START | FINISH);
     let mut response = if !local
         && matches!(path, LOGIN | START | FINISH)
         && req.method() == Method::POST

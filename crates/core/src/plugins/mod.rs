@@ -21,6 +21,8 @@ pub use login::PluginLogin;
 #[cfg_attr(not(local_plugins), path = "plain.rs")]
 pub(crate) mod local;
 pub use local::isolate;
+/// Whether this is the program as it is published, without support that stays on one machine.
+pub const PUBLISHED: bool = cfg!(not(local_plugins));
 mod native;
 mod pipe;
 mod python;

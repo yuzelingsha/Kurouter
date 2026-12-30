@@ -1288,7 +1288,7 @@ impl Gateway {
                 && (plugin || !candidate.provider.supports_protocol(Protocol::Claude))
             {
                 in_flight.local_estimate();
-                let count = crate::endpoint::estimate(inference.payload, deadline).await;
+                let count = crate::token_count::estimate(inference.payload, deadline).await;
                 match count {
                     Ok(n) => {
                         in_flight.finish(true);

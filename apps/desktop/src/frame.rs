@@ -13,10 +13,10 @@ pub fn icon() -> Option<egui::IconData> {
     Some(egui::IconData { rgba, width: 128, height: 128 })
 }
 
-pub fn settle(ctx: &egui::Context) {
+pub fn settle(ctx: &egui::Context, _port: u16) {
     ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(egui::SystemTheme::Light));
     #[cfg(windows)]
-    windows::settle();
+    windows::settle(_port);
 }
 
 #[cfg(windows)]
@@ -45,12 +45,12 @@ mod windows {
         fn DwmSetWindowAttribute(window: Handle, attribute: u32, value: *const c_void, size: u32) -> i32;
     }
 
-    pub fn settle() {
+    pub fn settle(port: u16) {
         // SAFETY: Both calls only look at the windows of this thread.
-        unsafe { EnumThreadWindows(GetCurrentThreadId(), dress, 0) };
+        unsafe { EnumThreadWindows(GetCurrentThreadId(), dress, port as isize) };
     }
 
-    extern "system" fn dress(window: Handle, _: isize) -> i32 {
+    extern "system" fn dress(window: Handle, port: isize) -> i32 {
         const IMMERSIVE_DARK: u32 = 20;
         const BORDER: u32 = 34;
         const CAPTION: u32 = 35;
@@ -61,6 +61,7 @@ mod windows {
             if IsWindowVisible(window) == 0 {
                 return 1;
             }
+            crate::background::mark(window, port as u16);
             // Windows 10 knows the first one only, it refuses the others.
             for (name, value) in [(IMMERSIVE_DARK, 0), (CAPTION, bgr(BG_CARD)), (TEXT, bgr(TEXT_HEADING)), (BORDER, bgr(BORDER_CONTROL))] {
                 DwmSetWindowAttribute(window, name, (&raw const value).cast(), 4);

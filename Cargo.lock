@@ -1503,13 +1503,14 @@ dependencies = [
 
 [[package]]
 name = "kurouter-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-stream",
  "axum",
  "base64 0.22.1",
  "bytes",
+ "fancy-regex",
  "flate2",
  "fs2",
  "futures-util",
@@ -1537,7 +1538,7 @@ dependencies = [
 
 [[package]]
 name = "kurouter-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "egui",
@@ -1552,9 +1553,11 @@ dependencies = [
  "taffy",
  "tokio",
  "tokio-util",
+ "tracing",
  "tracing-appender",
  "tracing-subscriber",
  "ttf-parser",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1567,7 +1570,7 @@ dependencies = [
 
 [[package]]
 name = "kurouter-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum",

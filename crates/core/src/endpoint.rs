@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 /// Agents send several requests at once. Let a short burst queue for the
 /// blocking work, within the deadline of the request.
-async fn slot(
+pub(crate) async fn slot(
     limit: &'static tokio::sync::Semaphore,
     deadline: tokio::time::Instant,
 ) -> Option<tokio::sync::SemaphorePermit<'static>> {
@@ -401,96 +401,4 @@ pub(crate) fn image_form(v: &Value, p: Protocol) -> Result<reqwest::multipart::F
         }
     }
     Ok(form)
-}
-
-// The o200k vocabulary is large. Share it during bursts, but leave no
-// permanent strong reference in a process that rarely counts tokens.
-struct Estimator {
-    bpe: tiktoken_rs::CoreBPE,
-    used: std::sync::Mutex<std::time::Instant>,
-}
-impl Estimator {
-    fn get() -> Option<std::sync::Arc<Self>> {
-        use std::sync::{Arc, Mutex, Weak};
-        use std::time::{Duration, Instant};
-        const IDLE: Duration = Duration::from_secs(60);
-        static CACHE: Mutex<Weak<Estimator>> = Mutex::new(Weak::new());
-        let mut cache = CACHE.lock().unwrap();
-        if let Some(active) = cache.upgrade() {
-            *active.used.lock().unwrap() = Instant::now();
-            return Some(active);
-        }
-        let active = Arc::new(Self {
-            bpe: tiktoken_rs::o200k_base().ok()?,
-            used: Mutex::new(Instant::now()),
-        });
-        *cache = Arc::downgrade(&active);
-        let keep = active.clone();
-        tokio::spawn(async move {
-            loop {
-                let idle = keep.used.lock().unwrap().elapsed();
-                if idle >= IDLE {
-                    // Releasing the vocabulary can involve hundreds of
-                    // thousands of allocations. Keep that off async workers.
-                    tokio::task::spawn_blocking(move || {
-                        drop(keep);
-                        #[cfg(all(target_os = "linux", target_env = "gnu"))]
-                        // SAFETY: glibc's thread-safe allocator accepts any pad.
-                        unsafe {
-                            libc::malloc_trim(0);
-                        }
-                    });
-                    break;
-                }
-                tokio::time::sleep(IDLE - idle).await;
-            }
-        });
-        Some(active)
-    }
-}
-
-pub(crate) async fn estimate(
-    payload: Value,
-    deadline: tokio::time::Instant,
-) -> Result<usize, ApiError> {
-    // Limit CPU work even if the client disconnects. The wire response
-    // distinguishes this estimate from a native Anthropic token count.
-    static LIMIT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
-    let busy = || {
-        ApiError::new(
-            Protocol::Claude,
-            503,
-            "overloaded_error",
-            "Local token estimator unavailable",
-        )
-    };
-    let slot = slot(&LIMIT, deadline).await.ok_or_else(busy)?;
-    tokio::task::spawn_blocking(move || {
-        let _slot = slot;
-        let size = crate::gateway::json_size(&payload, 4 * 1024 * 1024).ok_or_else(|| {
-            ApiError::new(
-                Protocol::Claude,
-                413,
-                "invalid_request_error",
-                "Input too large for local estimation",
-            )
-        })?;
-        let mut bytes = Vec::with_capacity(size);
-        serde_json::to_writer(&mut bytes, &payload).map_err(|_| busy())?;
-        drop(payload);
-        let tokenizer = Estimator::get().ok_or_else(busy)?;
-        let mut tail = std::str::from_utf8(&bytes).map_err(|_| busy())?;
-        let mut tokens = 0;
-        while !tail.is_empty() {
-            let mut n = tail.len().min(4096);
-            while !tail.is_char_boundary(n) {
-                n -= 1
-            }
-            tokens += tokenizer.bpe.count_ordinary(&tail[..n]);
-            tail = &tail[n..];
-        }
-        Ok(tokens)
-    })
-    .await
-    .map_err(|_| busy())?
 }

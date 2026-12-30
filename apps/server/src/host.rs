@@ -31,6 +31,8 @@ impl Host {
     /// manager listens. Plug-ins are read from `channels` in the data directory.
     pub fn start(directory: PathBuf) -> Result<Self> {
         let channels = std::path::absolute(directory.join("channels"))?;
+        #[cfg(not(windows))]
+        let data = directory.clone();
         let quit = CancellationToken::new();
         let stop = quit.clone();
         let (ready, port) = std::sync::mpsc::sync_channel(1);
@@ -65,6 +67,13 @@ impl Host {
                 .await
             });
             runtime.shutdown_timeout(std::time::Duration::from_secs(3));
+            // On Windows the process with the tray icon goes on from here.
+            #[cfg(not(windows))]
+            if result.is_ok()
+                && let Some(ready) = crate::update::ready()
+            {
+                return ready.replace(&data);
+            }
             result
         })?;
         match port.recv() {
@@ -75,6 +84,11 @@ impl Host {
                 _ => anyhow::anyhow!("管理服务没有启动"),
             }),
         }
+    }
+
+    /// Whether the service has ended by itself.
+    pub fn ended(&self) -> bool {
+        self.thread.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
     /// Ends running requests and saves what is still in memory.

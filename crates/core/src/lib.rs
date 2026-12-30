@@ -18,7 +18,9 @@ pub mod stats;
 pub mod storage;
 pub mod tool_config;
 pub mod tunnel;
+mod token_count;
 pub mod ui_tokens;
+mod vocabulary;
 
 pub use config::{AppConfig, Capabilities, Protocol, Provider, Route, Settings};
 pub use gateway::{Gateway, RunningGateway};

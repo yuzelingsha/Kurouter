@@ -2,3 +2,7 @@
 [profile.dev]
 debug = "line-tables-only"
 incremental = false
+
+# The programs run without the Visual C++ runtime being installed.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
