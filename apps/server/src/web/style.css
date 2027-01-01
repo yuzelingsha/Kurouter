@@ -751,10 +751,28 @@ details[open]:not(.gateway,.source,.record,.migration,.account-group,.route-grou
 .action-dialog::backdrop {background:var(--backdrop)}
 .action-dialog h3 {font-size:1.1rem;overflow-wrap:anywhere;margin-bottom:12px}
 .action-dialog label {font-weight:560;display:block}
+.client-dialog {width:100%;max-width:1080px;margin-inline:auto}
+.client-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}
+.key-details label {display:block;font-weight:560}
+.key-details small {display:block;line-height:1.65}
+.key-limits {min-width:0}
+.key-limits p {font-size:.94rem}
+.key-range {position:relative;margin-top:14px}
+.key-range .rowhead {margin-bottom:9px}
+.key-range .pick-list {max-height:28svh}
+.key-range .pick small {white-space:normal;text-align:right;max-width:48%}
+.key-range .pick span {min-width:0}
+.key-range .choice[value=all]:checked ~ .key-choices {display:none}
+:is(#channels-all:checked ~ * [for=channels-all],#channels-pick:checked ~ * [for=channels-pick],#models-all:checked ~ * [for=models-all],#models-pick:checked ~ * [for=models-pick]) {background:var(--surface);color:var(--deep);box-shadow:0 1px 4px var(--shadow-tab);font-weight:650}
+.key-range .choice:focus-visible ~ .rowhead .tabs {outline:3px solid var(--focus-ring);outline-offset:2px}
+@media (max-width:860px) {
+    .client-columns {grid-template-columns:minmax(0,1fr);gap:16px}
+    .key-range .pick-tools {flex-wrap:wrap;gap:8px}
+}
 .client-dialog input[name=name] {width:100%;margin:6px 0 14px}
 .client-dialog input[name=value] {width:100%;margin-top:6px}
 .client-dialog .key-hint {margin:5px 0 14px;font-size:.84rem}
-.client-dialog label span {font-size:.87rem;font-weight:400}
+.key-details label span {font-size:.87rem;font-weight:400}
 .client-dialog textarea {display:block;resize:vertical;width:100%;min-height:68px;margin-top:6px;padding:9px 11px;border-radius:9px;border:1px solid var(--border-control);font:inherit;color:inherit;line-height:1.5}
 .client-dialog textarea:focus {border-color:var(--focus-border);box-shadow:0 0 0 3px var(--focus-ring-soft);outline:2px solid transparent}
 input:not([type=checkbox]):focus-visible, select:focus-visible, .client-dialog textarea:focus-visible {outline:3px solid var(--deep);outline-offset:2px}
@@ -1111,6 +1129,7 @@ a.split-row:hover bdi {color:var(--deep)}
 .key-table th {background:var(--bg-table-head)}
 .key-table .key-name {display:flex;align-items:center;gap:8px}
 .key-table .key-note {color:var(--muted);max-width:240px}
+.key-table .key-scope {display:block;color:var(--deep);max-width:240px;white-space:normal}
 .key-table .key-cell {width:27%;min-width:200px}
 .key-table .success-meter {display:block;width:112px;height:4px;margin-top:5px}
 .key-figure strong {color:var(--ink);font-size:1.04rem}

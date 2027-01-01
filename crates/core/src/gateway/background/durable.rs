@@ -133,6 +133,11 @@ impl Registry {
         let owner = run.owner.clone();
         let source = run.client_source.clone();
         let account = run.account.clone();
+        // execution_gateway keeps exactly the pinned official provider and route.
+        let [provider] = gateway.config.providers.as_slice() else { return Err(unavailable()) };
+        let [route] = gateway.config.routes.as_slice() else { return Err(unavailable()) };
+        let provider = provider.clone();
+        let model = route.public_model.clone();
         let accounts = gateway.accounts.clone().ok_or_else(unavailable)?;
         let plugins = gateway.plugins.clone().ok_or_else(unavailable)?;
         let allowed = run.disk.confirm(move |store, db| {
@@ -145,7 +150,7 @@ impl Registry {
             let sealed = store.seal_payload(&meter, &aad(&id, "meter"))?;
             let tx = db.transaction_with_behavior(Immediate)?;
             if !accounts.response_enabled(&tx, &account)? || !plugins.response_enabled(store, &tx)?
-                || !store.job_policy_enabled(&tx, &owner)? {
+                || !store.job_scope(&tx, &owner)?.is_some_and(|scope| scope.allows(&provider, &model)) {
                 return Ok(false);
             }
             let active = tx.execute(

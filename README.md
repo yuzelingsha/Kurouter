@@ -43,7 +43,7 @@ docker compose exec kurouter kurouter admin-key
 
 1. 在「渠道管理 → 自定义」添加供应商。填入供应商提供的 Base URL 和上游密钥，勾选 OpenAI。若上游端点是 `https://api.example.com/v1/chat/completions`，Base URL 就填 `https://api.example.com/v1`。
 2. 在「模型管理 → 添加模型」把模型名填为 `my-chat`，选择刚添加的渠道，在「渠道内的模型名」填实际模型 ID。也可以在供应商卡片点「从渠道获取」，勾选模型后点「添加所选」，此时使用原模型名。
-3. 在「API Key → 创建 API Key」填写应用名称，密钥值留空即可自动生成。复制这把**应用密钥**给客户端，保留管理密钥和上游密钥供各自用途。
+3. 在「API Key → 创建 API Key」填写应用名称，密钥值留空即可自动生成。可以[指定可用渠道和模型](docs/usage.md#api-key)，例如只让这个应用通过第一家供应商调用 `my-chat`。复制这把**应用密钥**给客户端，保留管理密钥和上游密钥供各自用途。
 
 | 客户端 | 接入地址 | 模型 |
 | --- | --- | --- |

@@ -1503,7 +1503,7 @@ dependencies = [
 
 [[package]]
 name = "kurouter-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -1538,7 +1538,7 @@ dependencies = [
 
 [[package]]
 name = "kurouter-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "egui",
@@ -1570,7 +1570,7 @@ dependencies = [
 
 [[package]]
 name = "kurouter-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "axum",

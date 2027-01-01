@@ -350,7 +350,7 @@ impl Router {
         eligible: impl Fn(&Provider) -> bool,
     ) -> Result<Vec<Candidate>, ApiError> {
         Ok(self
-            .plan_for(config, request, session, eligible, Default::default())?
+            .plan_for(config, request, session, eligible, Default::default(), &Default::default())?
             .into_iter()
             .take(config.settings.max_attempts)
             .map(Candidate::from)
@@ -365,6 +365,7 @@ impl Router {
         session: Option<&str>,
         eligible: impl Fn(&Provider) -> bool,
         op: crate::endpoint::Operation,
+        scope: &crate::access::ClientScope,
     ) -> Result<Vec<(&'cfg Provider, &'cfg Route)>, ApiError> {
         let protocol = request.protocol;
         let known: Vec<_> = config
@@ -376,6 +377,7 @@ impl Router {
                     .providers
                     .iter()
                     .find(|p| p.id == r.provider_id && p.enabled)
+                    .filter(|p| scope.allows(p, &r.public_model))
                     .map(|p| (p, r))
             })
             .collect();

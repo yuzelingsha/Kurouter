@@ -544,6 +544,7 @@ impl Page {
                     }
                 }
             }
+            self.tally();
             self.stale = true;
         }
     }
@@ -596,12 +597,25 @@ impl Page {
     fn tally(&mut self) {
         let Some(all) = self.dom.find(0, |n| n.has("data-all")) else { return };
         let picks = self.picks();
-        let n = picks.iter().filter(|p| self.dom.nodes[**p].has("checked")).count();
+        let mut n = 0;
+        let mut visible = 0;
+        let mut selected = 0;
+        for p in picks {
+            let checked = usize::from(self.dom.nodes[p].has("checked"));
+            n += checked;
+            if self.dom.closest(p, |node| node.has("hidden")).is_none() {
+                visible += 1;
+                selected += checked;
+            }
+        }
         let node = &mut self.dom.nodes[all];
         node.drop("checked");
         node.drop("data-some");
-        if n > 0 {
-            node.set(if n == picks.len() { "checked" } else { "data-some" }, "");
+        node.drop("disabled");
+        if visible == 0 {
+            node.set("disabled", "");
+        } else if selected > 0 {
+            node.set(if selected == visible { "checked" } else { "data-some" }, "");
         }
         if let Some(c) = self.dom.find(0, |n| n.has("data-count")) {
             self.dom.set_text(c, n.to_string());

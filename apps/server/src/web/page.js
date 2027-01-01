@@ -39,10 +39,12 @@
         const rows = [...document.querySelectorAll("input[data-pick]:not(:disabled)")];
         const count = document.querySelector("[data-count]");
         const sync = () => {
-            const n = rows.filter(r => r.checked).length;
-            all.checked = n > 0 && n === rows.length;
-            all.indeterminate = n > 0 && n < rows.length;
-            if (count) count.textContent = n;
+            const visible = rows.filter(r => !r.closest("[hidden]"));
+            const n = visible.filter(r => r.checked).length;
+            all.checked = n > 0 && n === visible.length;
+            all.indeterminate = n > 0 && n < visible.length;
+            all.disabled = !visible.length;
+            if (count) count.textContent = rows.filter(r => r.checked).length;
         };
         all.addEventListener("change", () => {
             for (const r of rows) if (!r.closest("[hidden]")) r.checked = all.checked;
@@ -56,6 +58,7 @@
                 const line = r.closest("label");
                 line.hidden = !line.textContent.toLowerCase().includes(q);
             }
+            sync();
         });
         sync();
     }

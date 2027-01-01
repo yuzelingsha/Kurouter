@@ -538,25 +538,40 @@ pub(super) async fn client(
     let done = match action.as_str() {
         "issue" => "created",
         "edit" if changing => "rotated",
-        "edit" => "renamed",
+        "edit" => "edited",
         "pause" => "paused",
         "resume" => "resumed",
         "revoke" => "revoked",
         _ => "",
     };
+    let store = web.store.clone();
+    let plugins = web.service.plugins();
+    let live = {
+        let run = web.run.lock().await;
+        run.gateway.as_ref().filter(|g| !g.is_finished()).map(|g| (run.revision, g.gateway.clone()))
+    };
     tokio::task::spawn_blocking(move || -> Result<()> {
         match action.as_str() {
-            "issue" => access.issue(
-                required(&form, "name")?,
-                form.get("note").map_or("", String::as_str),
-                form.get("value").map_or("", String::as_str),
-            ),
-            "edit" => access.edit_client(
-                required(&form, "id")?,
-                required(&form, "name")?,
-                form.get("note").context("缺少备注字段")?,
-                form.get("value").map_or("", String::as_str),
-            ),
+            "issue" | "edit" => {
+                let saved = store.load()?;
+                let cfg = live.as_ref()
+                    .filter(|(revision, _)| *revision == saved.revision)
+                    .map_or(&saved.config, |(_, g)| &g.config);
+                let choices = views::keys::Choices::new(cfg, &plugins);
+                let name = required(&form, "name")?;
+                let note = form.get("note").context("缺少备注字段")?;
+                let value = form.get("value").map_or("", String::as_str);
+                if action == "issue" {
+                    let scope = choices.parse(&form, &Default::default())?;
+                    access.issue(name, note, value, scope)
+                } else {
+                    let id = required(&form, "id")?;
+                    let client = access.clients().into_iter().find(|c| c.id == id)
+                        .context("找不到这个 API Key")?;
+                    let scope = choices.parse(&form, &client.scope)?;
+                    access.edit_client(id, name, note, value, scope, number(&form, "previous_scope")?)
+                }
+            }
             "pause" | "resume" => access.set_paused(required(&form, "id")?, action == "pause"),
             "revoke" => access.revoke(required(&form, "id")?),
             _ => bail!("不支持的 API Key 操作"),

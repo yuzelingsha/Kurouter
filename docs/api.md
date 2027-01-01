@@ -30,7 +30,7 @@ curl http://127.0.0.1:8317/v1/messages \
   -d '{"model":"my-claude","max_tokens":256,"messages":[{"role":"user","content":"Hello"}]}'
 ```
 
-`/v1/models` 只列出当前密钥能用、当前协议走得通的模型。
+模型列表和单个模型查询都会按[当前 API Key 的可用范围](usage.md#api-key)过滤。网关先按客户端请求的模型名和允许的渠道选出线路，再检查协议与能力并决定重试顺序。没有符合范围的线路时返回 `404 model_not_found`，直接填写模型名也不能调用。
 
 ## 协议转换
 

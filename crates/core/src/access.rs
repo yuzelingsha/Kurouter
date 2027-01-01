@@ -22,18 +22,47 @@ pub const DEFAULT_KEY_NAME: &str = "默认 API Key";
 const POLICY: &[u8] = b"apirouter-service-keys-v1";
 const TOTALS: &[u8] = b"apirouter-service-usage-v1";
 
+/// Empty sets leave that dimension unrestricted. Channel identities are the
+/// same logical sites used by usage reports, never individual OAuth accounts.
+#[derive(Default, Hash, Serialize, Deserialize)]
+pub struct ClientScope {
+    pub channels: BTreeSet<String>,
+    pub models: BTreeSet<String>,
+}
+
+impl ClientScope {
+    pub fn unrestricted(&self) -> bool {
+        self.channels.is_empty() && self.models.is_empty()
+    }
+
+    pub(crate) fn allows(&self, provider: &crate::Provider, model: &str) -> bool {
+        (self.models.is_empty() || self.models.contains(model))
+            && (self.channels.is_empty() || self.channels.contains(&hourly::channel_key(provider)))
+    }
+
+    // Reject a stale edit that would silently undo a newer restriction.
+    pub fn stamp(&self) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut hash = DefaultHasher::new();
+        self.hash(&mut hash);
+        hash.finish()
+    }
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct ClientLabel {
     name: String,
     #[serde(default)]
     note: String,
+    #[serde(default)]
+    scope: Arc<ClientScope>,
 }
 
 impl ClientLabel {
     fn gateway() -> Self {
         Self {
             name: DEFAULT_KEY_NAME.into(),
-            note: String::new(),
+            ..Default::default()
         }
     }
 }
@@ -187,6 +216,8 @@ pub struct ClientInfo {
     #[serde(skip_serializing)]
     pub note: String,
     #[serde(skip_serializing)]
+    pub scope: Arc<ClientScope>,
+    #[serde(skip_serializing)]
     pub copyable: bool,
     pub cpa: bool,
     pub paused: bool,
@@ -279,6 +310,32 @@ impl Store {
         Ok(policy)
     }
 
+    // A standalone listener has no live manager. Take the saved key's scope
+    // at startup, leaving an unrelated --config key independent.
+    pub(crate) fn standalone_scope(&self, key: &str) -> Result<Arc<ClientScope>> {
+        let blob = self.connect()?.query_row(
+            "SELECT payload FROM state WHERE slot='service_keys'",
+            [],
+            |row| row.get::<_, Vec<u8>>(0),
+        ).optional()?;
+        let Some(blob) = blob else { return Ok(Default::default()) };
+        let policy = self.open_policy(blob)?;
+        let hash = digest(&SHA256, key.as_bytes());
+        ensure!(
+            !policy.revoked_cpa.contains(hash.as_ref())
+                && !constant_time_equal(key.as_bytes(), policy.admin.as_bytes()),
+            "此密钥不可用于推理"
+        );
+        if let Some(client) = policy.clients.values().find(|c| constant_time_equal(hash.as_ref(), &c.hash)) {
+            ensure!(!client.paused && !client.missing, "此 API Key 已暂停或移除");
+            return Ok(client.label.scope.clone());
+        }
+        if !policy.local.scope.unrestricted() && self.load()?.config.accepts_gateway_key(key)? {
+            return Ok(policy.local.scope);
+        }
+        Ok(Default::default())
+    }
+
     // A background worker receives only an opaque client id. Verify the
     // current policy without exposing a key or creating a new policy.
     fn job_policy(&self, db: &rusqlite::Connection) -> Result<Policy> {
@@ -289,13 +346,12 @@ impl Store {
         )?;
         self.open_policy(blob)
     }
-    pub(crate) fn job_policy_enabled(&self, db: &rusqlite::Connection, id: &str) -> Result<bool> {
-        Ok(id == "local"
-            || self
-                .job_policy(db)?
-                .clients
-                .get(id)
-                .is_some_and(|c| !c.paused && !c.missing))
+    pub(crate) fn job_scope(
+        &self,
+        db: &rusqlite::Connection,
+        id: &str,
+    ) -> Result<Option<Arc<ClientScope>>> {
+        Ok(self.job_policy(db)?.enabled_scope(id).cloned())
     }
     pub(crate) fn job_owner_enabled(
         &self,
@@ -419,6 +475,9 @@ impl Access {
             .get(id)
             .is_some_and(|c| c.cpa)
     }
+    pub(crate) fn scope(&self, id: &str) -> Option<Arc<ClientScope>> {
+        self.policy.read().unwrap().enabled_scope(id).cloned()
+    }
     pub fn clients(&self) -> Vec<ClientInfo> {
         let policy = self.policy.read().unwrap();
         let totals = self.totals.lock().unwrap();
@@ -426,6 +485,7 @@ impl Access {
             id: id.to_owned(),
             name: label.name.clone(),
             note: label.note.clone(),
+            scope: label.scope.clone(),
             copyable: client.is_none_or(|c| {
                 if c.cpa {
                     !c.missing && self.source.get().is_some() && self.cpa_available()
@@ -611,7 +671,7 @@ impl Access {
         Ok(value)
     }
 
-    pub fn issue(&self, name: &str, note: &str, supplied: &str) -> Result<()> {
+    pub fn issue(&self, name: &str, note: &str, supplied: &str, scope: ClientScope) -> Result<()> {
         let generated = supplied
             .is_empty()
             .then(|| random_id(32).map(|s| format!("arc_{s}")))
@@ -624,7 +684,7 @@ impl Access {
                 p.clients.values().filter(|c| !c.missing).count() < 128,
                 "最多可用 128 个 API Key"
             );
-            let label = p.client_label(None, name, note)?;
+            let label = p.client_label(None, name, note, scope)?;
             p.clients.insert(
                 random_id(12)?,
                 Client {
@@ -639,13 +699,27 @@ impl Access {
             Ok(())
         })
     }
-    pub fn edit_client(&self, id: &str, name: &str, note: &str, value: &str) -> Result<()> {
+    pub fn edit_client(
+        &self,
+        id: &str,
+        name: &str,
+        note: &str,
+        value: &str,
+        scope: ClientScope,
+        previous_scope: u64,
+    ) -> Result<()> {
         let replacement = (!value.is_empty()).then_some(value);
         if let Some(key) = replacement {
             self.validate_value(name, note, key, true)?;
         }
         self.update_policy(replacement.filter(|_| id == "local"), |p| {
-            let label = p.client_label(Some(id), name, note)?;
+            let prior = if id == "local" {
+                &p.local
+            } else {
+                &p.clients.get(id).context("找不到这个 API Key")?.label
+            };
+            ensure!(prior.scope.stamp() == previous_scope, "可用范围已变更，请刷新后再编辑");
+            let label = p.client_label(Some(id), name, note, scope)?;
             let hash = replacement
                 .map(|key| self.available_hash(p, key))
                 .transpose()?;
@@ -731,14 +805,7 @@ impl Access {
     // A failed mirror read is not evidence of revocation. The producer
     // verifies the source independently before it may spend another round.
     pub(crate) fn job_allowed(&self, id: &str) -> bool {
-        id == "local"
-            || self
-                .policy
-                .read()
-                .unwrap()
-                .clients
-                .get(id)
-                .is_some_and(|c| !c.paused && !c.missing)
+        self.scope(id).is_some()
     }
 
     fn write_daily(&self, tx: &rusqlite::Transaction<'_>, delta: &Buckets) -> Result<()> {
@@ -1055,6 +1122,13 @@ impl Policy {
         })
     }
 
+    fn enabled_scope(&self, id: &str) -> Option<&Arc<ClientScope>> {
+        if id == "local" {
+            return Some(&self.local.scope);
+        }
+        self.clients.get(id).filter(|c| !c.paused && !c.missing).map(|c| &c.label.scope)
+    }
+
     fn name_available(&self, except: Option<&str>, name: &str) -> bool {
         (except == Some("local") || (name != self.local.name && name != DEFAULT_KEY_NAME))
             && self
@@ -1063,7 +1137,8 @@ impl Policy {
                 .all(|(id, c)| except == Some(id.as_str()) || name != c.label.name)
     }
 
-    fn client_label(&self, id: Option<&str>, name: &str, note: &str) -> Result<ClientLabel> {
+    fn client_label(&self, id: Option<&str>, name: &str, note: &str, scope: ClientScope) -> Result<ClientLabel> {
+        ensure!(scope.channels.len() <= 128 && scope.models.len() <= 1024, "最多可指定 128 个渠道和 1024 个模型");
         let name = name.trim();
         let note = note.trim().replace("\r\n", "\n");
         ensure!(
@@ -1081,6 +1156,7 @@ impl Policy {
         Ok(ClientLabel {
             name: name.to_owned(),
             note,
+            scope: Arc::new(scope),
         })
     }
 
@@ -1170,10 +1246,7 @@ impl Policy {
             self.clients.insert(
                 random_id(12)?,
                 Client {
-                    label: ClientLabel {
-                        name,
-                        note: String::new(),
-                    },
+                    label: ClientLabel { name, ..Default::default() },
                     hash: hash.clone(),
                     sealed_value: Vec::new(),
                     cpa: true,

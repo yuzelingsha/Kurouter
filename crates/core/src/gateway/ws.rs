@@ -604,7 +604,8 @@ impl Session {
         let (payload, warm, origin) = self.prepare(frame, limit, &gateway.responses)?;
         let cap = limit.min(MAX_RESPONSE);
         if warm {
-            let names = gateway.models_for(Some(P), &[]).await?;
+            let scope = Gateway::client_scope(self.service.as_deref(), &self.client, P)?;
+            let names = gateway.models_for(Some(P), &[], &scope).await?;
             if !names.iter().any(|name| payload["model"] == *name) {
                 return Err(ApiError::new(
                     P,

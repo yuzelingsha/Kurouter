@@ -362,18 +362,23 @@ async fn drive(disk: &Disk, id: &str, active: &mut Option<Arc<Gateway>>) -> Resu
 
 // Recreate only the ChatGPT side of the selected route. No parallel gateway,
 // client manager, plugin vault, native scheduler or alternate supplier.
-async fn execution_gateway(disk: &Disk, head: &Head, opts: Options) -> Result<Arc<Gateway>> {
+async fn execution_gateway(
+    disk: &Disk,
+    head: &Head,
+    opts: Options,
+) -> Result<(Arc<Gateway>, Arc<crate::access::ClientScope>)> {
     let owner = head.owner.clone();
     let observer = opts.observer.clone();
     let client_source = opts.client_source.clone().or_else(|| observer.clone());
     let source = client_source.clone();
     let account_store = disk.store.clone();
-    let (accounts, plugins, config) = disk
-        .confirm(move |store, _| {
+    let (accounts, plugins, config, scope) = disk
+        .confirm(move |store, db| {
             ensure!(
                 store.job_owner_enabled(&owner, source.as_deref())?,
                 "Background client unavailable"
             );
+            let scope = store.job_scope(db, &owner)?.context("Background client unavailable")?;
             let config = store.load()?.config;
             let plugins = Arc::new(Plugins::for_response(store, opts.channels.clone())?);
             let accounts = Accounts::managed(account_store.clone(), opts.no_refresh)?;
@@ -383,7 +388,7 @@ async fn execution_gateway(disk: &Disk, head: &Head, opts: Options) -> Result<Ar
                 crate::cpa::observe::bind(&accounts)?;
                 crate::cpa::observe::follow(path, &accounts, &plugins)?;
             }
-            Ok((accounts, plugins, config))
+            Ok((accounts, plugins, config, scope))
         })
         .await?;
     let mut config = Gateway::attach(config, &accounts).await?;
@@ -405,7 +410,7 @@ async fn execution_gateway(disk: &Disk, head: &Head, opts: Options) -> Result<Ar
         "Background channel no longer available"
     );
     config.gateway_key.clear();
-    Ok(Arc::new(Gateway {
+    let gateway = Arc::new(Gateway {
         responses: Arc::new(Registry {
             producer: Some(Producer {
                 id: head.pin.id.clone(),
@@ -425,7 +430,8 @@ async fn execution_gateway(disk: &Disk, head: &Head, opts: Options) -> Result<Ar
         permits: Arc::new(Semaphore::new(1)),
         shutdown: CancellationToken::new(),
         accounts: Some(accounts),
-    }))
+    });
+    Ok((gateway, scope))
 }
 
 async fn execute(
@@ -439,7 +445,7 @@ async fn execute(
     if job.state.lock().unwrap().next == 0 {
         job.begin()?;
     }
-    let gateway = execution_gateway(&disk, head, work.options)
+    let (gateway, scope) = execution_gateway(&disk, head, work.options)
         .await
         .map_err(|_| unavailable())?;
     *active = Some(gateway.clone());
@@ -473,6 +479,7 @@ async fn execute(
                     .is_some_and(|id| live.contains_key(id))
             },
             Operation::Inference,
+            &scope,
         )?;
         let (p, r) = options
             .into_iter()

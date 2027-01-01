@@ -1,6 +1,7 @@
 mod access;
 mod availability;
 mod diagnostics;
+pub(super) mod keys;
 mod plugins;
 pub(super) use availability::RouteStates;
 use availability::State as RouteState;
@@ -1635,63 +1636,29 @@ fn call_details(
     }
 }
 
-fn client_dialog(client: Option<&kurouter_core::access::ClientInfo>) -> Markup {
-    let (id, title, action, submit) = match client {
-        Some(c) => (
-            format!("edit-client-{}", c.id),
-            "编辑 API Key",
-            "/manage/client/edit",
-            "保存",
-        ),
-        None => (
-            "issue-client".into(),
-            "创建 API Key",
-            "/manage/client/issue",
-            "创建 API Key",
-        ),
-    };
-    html! {
-        div.action-dialog.client-dialog id=(id) popover="auto" role="dialog" aria-labelledby={(id) "-title"} {
-            h3 id={(id) "-title"}{(title)}
-            form method="post" action=(action) {
-                @if let Some(c)=client {input type="hidden" name="id" value=(c.id);}
-                label for={(id) "-name"} {"名称"}
-                input id={(id) "-name"} name="name" value=(client.map_or("", |c| c.name.as_str())) placeholder="例如 Codex" maxlength="64" autocomplete="off" required;
-                @if !client.is_some_and(|c|c.missing) {
-                    label for={(id) "-value"} {@if client.is_some() {"新密钥值"} @else {"密钥值"} span.muted{"（可选）"}}
-                    input id={(id) "-value"} name="value" type="password" dir="ltr" autocomplete="new-password" spellcheck="false" autocapitalize="none" minlength="24" maxlength="8192" pattern="[!-~]{24,8192}" aria-describedby={(id) "-hint"} placeholder=(if client.is_some() {"留空保持原值"}else{"留空自动生成"});
-                    small.key-hint id={(id) "-hint"} {
-                        "24–8192 个英文字母、数字或半角符号，不含空格。"
-                        @if let Some(c)=client {
-                            @if c.cpa {"换值后由 Kurouter 单独管理，原发钥服务不会同步新值。"}
-                            @else if c.id=="local" {"更换后，请更新使用默认密钥的工具。"}
-                            "旧值会立即失效。"
-                        }
-                    }
-                }
-                label for={(id) "-note"} {"备注" span.muted{"（可选）"}}
-                textarea id={(id) "-note"} name="note" rows="3" maxlength="256" autocomplete="off" placeholder="设备、用途或使用人" {(client.map_or("", |c| c.note.as_str()))}
-                div.dialog-buttons{
-                    button type="button" popovertarget=(id) popovertargetaction="hide" {"取消"}
-                    button.primary {(submit)}
-                }
-            }
-        }
-    }
-}
-
 pub(super) fn api(
     saved: &Snapshot,
     clients: &[kurouter_core::access::ClientInfo],
     running: Option<u16>,
     synced: bool,
-    done: &str,
+    filter: &Filter,
+    choices: keys::Choices,
 ) -> Markup {
+    if filter.edit == "new" {
+        return choices.editor(None);
+    }
+    if !filter.edit.is_empty() {
+        return match clients.iter().find(|c| c.id == filter.edit) {
+            Some(c) => choices.editor(Some(c)),
+            None => html! {p.notice.warn {"找不到这个 API Key。" a href="/manage/api" {"返回列表"}}},
+        };
+    }
+    let done = filter.done.as_str();
     let just_saved = done == "saved";
     let feedback = match done {
         "created" => Some("API Key 已创建，可在列表中复制。"),
         "rotated" => Some("密钥值已更换，旧值已失效。原有状态和用量已保留。"),
-        "renamed" => Some("名称和备注已保存。"),
+        "edited" => Some("API Key 已保存，新请求会使用更新后的范围。"),
         "paused" => Some("已暂停此 API Key。"),
         "resumed" => Some("已取消暂停。"),
         "revoked" => Some("已撤销此 API Key，历史用量已保留。"),
@@ -1705,14 +1672,13 @@ pub(super) fn api(
                 h2{"API Key" span.count{(clients.len())}}
                 div.actions {
                     a.button href="/manage/overview#endpoints" {(icon("link")) "接入地址"}
-                    button.primary popovertarget="issue-client" {(icon("plus")) "创建 API Key"}
+                    a.button.primary href="/manage/api?edit=new" {(icon("plus")) "创建 API Key"}
                 }
             }
             @if !synced && clients.iter().any(|c|c.cpa && !c.missing){
                 p.notice.warn{"与原服务的同步中断，导入的 API Key 暂不可用，正在重试。"}
             }
             @if let Some(message)=feedback{div.notice.success role="status"{(message) a href="/manage/api#clients" aria-label="关闭提示"{"×"}}}
-            (client_dialog(None))
             div.client-list {table.key-table{
                 thead{tr{th scope="col"{"名称"} th scope="col"{"密钥"} th scope="col"{"累计请求"} th scope="col"{"累计 Token"} th scope="col"{"状态"} th scope="col"{"操作"}}}
                 tbody{@for c in clients{tr.inactive[c.paused||c.missing]{
@@ -1724,6 +1690,7 @@ pub(super) fn api(
                             strong{(c.name)}
                             @if local && c.name != kurouter_core::access::DEFAULT_KEY_NAME {span.origin-tag{"默认"}} @else if c.cpa{span.origin-tag title="从 CPA 导入，跟随原服务同步"{"导入"}}
                         }
+                        (choices.summary(&c.scope))
                         @if !c.note.is_empty(){small.key-note title=(c.note){(c.note)}}
                     }
                     td.key-cell {
@@ -1769,7 +1736,7 @@ pub(super) fn api(
                     td{
                         div.key-actions {
                             a.button.mini href=(Filter::default().client_requests(&c.id)) {"调用记录"}
-                            button.mini.edit-key popovertarget={"edit-client-" (c.id)} aria-label={"编辑 " (c.name)} {"编辑"}
+                            a.button.mini.edit-key href={"/manage/api?edit=" (c.id)} aria-label={"编辑 " (c.name)} {"编辑"}
                             @if !local {
                                 @if !c.missing && (!c.paused || !c.cpa || synced) {
                                 form method="post" action=(if c.paused{"/manage/client/resume"}else{"/manage/client/pause"}){
@@ -1779,7 +1746,6 @@ pub(super) fn api(
                                 button.mini.danger popovertarget=(menu) aria-label={"撤销 " (c.name)} {"撤销"}
                             }
                         }
-                        (client_dialog(Some(c)))
                         @if !local {
                             div.action-dialog id=(menu) popover="auto" role="dialog" aria-label="撤销 API Key" {
                                 h3{"撤销 " (c.name) "？"}

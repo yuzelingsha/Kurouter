@@ -1,4 +1,5 @@
 use crate::{
+    access::ClientScope,
     config::{AppConfig, Protocol, Provider},
     endpoint::Operation,
     protocol::ApiError,
@@ -251,8 +252,24 @@ impl Gateway {
         service: Option<Arc<Service>>,
     ) -> Result<(RunningGateway, Live)> {
         let store = accounts.store.clone();
-        let prices = tokio::task::spawn_blocking(move || store.load_model_prices()).await??;
-        let config = Self::attach(config, &accounts).await?;
+        let standalone = service.is_none();
+        let (config, prices, scope) = tokio::task::spawn_blocking(move || {
+            let scope = if standalone {
+                store.standalone_scope(&crate::config::resolve_secret(&config.gateway_key)?)?
+            } else {
+                Default::default()
+            };
+            Ok::<_, anyhow::Error>((config, store.load_model_prices()?, scope))
+        }).await??;
+        let mut config = Self::attach(config, &accounts).await?;
+        // Include routes materialized for new accounts. Keep disabled routes
+        // in place so syncing the shared catalog cannot recreate them.
+        if !scope.unrestricted() {
+            for r in &mut config.routes {
+                r.enabled &= config.providers.iter()
+                    .any(|p| p.id == r.provider_id && scope.allows(p, &r.public_model));
+            }
+        }
         Self::start_inner(config, Some(accounts), prices, service).await
     }
 
@@ -500,12 +517,13 @@ impl Gateway {
     }
 
     pub async fn published_models(&self) -> Result<Vec<String>, ApiError> {
-        self.models_for(None, &[]).await
+        self.models_for(None, &[], &ClientScope::default()).await
     }
     async fn models_for(
         &self,
         protocol: Option<Protocol>,
         codex_rows: &[Value],
+        scope: &ClientScope,
     ) -> Result<Vec<String>, ApiError> {
         // Codex keeps dedicated image models as hidden metadata. Never
         // publish them as selectable text models or restore a disabled route.
@@ -528,6 +546,7 @@ impl Gateway {
                     && self.config.providers.iter().any(|p| {
                         p.id == r.provider_id
                             && p.enabled
+                            && scope.allows(p, &r.public_model)
                             && router.published(p, r)
                             && (p.oauth_account.is_some() || !p.protocols.is_empty())
                             && protocol.is_none_or(|target| {
@@ -596,6 +615,21 @@ impl Gateway {
             .iter()
             .any(|r| r.public_model == decoded)
             .then_some(decoded)
+    }
+
+    // Re-read after queuing: a key revoked while waiting must never fall
+    // back to the unrestricted policy used by standalone listeners.
+    fn client_scope(
+        service: Option<&Service>,
+        id: &str,
+        protocol: Protocol,
+    ) -> Result<Arc<ClientScope>, ApiError> {
+        match service {
+            None => Ok(Default::default()),
+            Some(s) => s.access.scope(id).ok_or_else(|| {
+                ApiError::new(protocol, 401, "authentication_error", "Gateway access is no longer valid")
+            }),
+        }
     }
 
     async fn authorize(
@@ -939,6 +973,7 @@ impl Gateway {
                 None
             };
             let inference = operation.parse(protocol, payload)?;
+            let scope = Self::client_scope(service.as_deref(), &client_id, protocol)?;
             // Keep only configured model names, including when route planning fails.
             if let Some(route) = self
                 .config
@@ -1003,6 +1038,7 @@ impl Gateway {
                                 .is_none_or(|id| accounts.contains_key(id))
                         },
                         operation,
+                        &scope,
                     )
                 };
                 match planned {
@@ -2664,9 +2700,10 @@ async fn models(
     } else {
         Protocol::Openai
     };
-    if let Err(e) = gateway.authorize(&headers, target, service).await {
-        return e.into_response();
-    }
+    let client = match gateway.authorize(&headers, target, service).await {
+        Ok(id) => id,
+        Err(e) => return e.into_response(),
+    };
     let permit = match gateway.queue(target, service).await {
         Ok(permit) => permit,
         Err(e) => return e.into_response(),
@@ -2676,7 +2713,11 @@ async fn models(
         .filter(|_| target == Protocol::Responses)
         .map(|s| s.inventory.codex.as_slice())
         .unwrap_or(&[]);
-    let names = match gateway.models_for(select, codex_rows).await {
+    let scope = match Gateway::client_scope(service, &client, target) {
+        Ok(scope) => scope,
+        Err(e) => return e.into_response(),
+    };
+    let names = match gateway.models_for(select, codex_rows, &scope).await {
         Ok(rows) => rows,
         Err(e) => return e.into_response(),
     };

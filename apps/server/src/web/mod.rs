@@ -880,7 +880,8 @@ async fn page(
                     &web.service.access.clients(),
                     running,
                     web.service.access.cpa_available(),
-                    &filter.done,
+                    &filter,
+                    views::keys::Choices::new(effective, &registry),
                 )
             });
             let remote = if page != "api" {
